@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KCD2 placeable objects</title>
+<style>
+:root{--bg:#1d2023;--panel:#262a2e;--line:#3a4046;--ink:#eceae4;--dim:#a3a9ae;--mark:#e0b45a;--pic:#cdd1d5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:14px 20px 12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+h1{font-size:18px;font-weight:600;margin:0}
+#q{flex:1 1 260px;max-width:460px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+label{display:flex;gap:7px;align-items:center;color:var(--dim);cursor:pointer}
+label:has(:checked){color:var(--ink)}
+input[type=checkbox]{accent-color:var(--mark);width:16px;height:16px;margin:0}
+#groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#groups button{background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--dim)}
+#groups button:hover{color:var(--ink);border-color:var(--dim)}
+#groups button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#1d2023}
+#groups span{opacity:.7;margin-left:5px;font-variant-numeric:tabular-nums}
+#count{padding:14px 20px 0;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:14px 20px 40px}
+.card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;min-width:0}
+.card:hover{border-color:var(--mark)}
+.card img,.none{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--pic)}
+.none{display:grid;place-items:center;color:#555c62;font-size:13px}
+.t{padding:8px 10px 10px}
+.n{overflow-wrap:anywhere;line-height:1.3}
+.s{color:var(--dim);font-size:13px;margin-top:3px}
+.v{color:var(--mark)}
+dialog{width:min(1120px,94vw);max-height:92vh;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#000a}
+.top{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:22px;padding:20px}
+.top img{width:100%;border-radius:6px;background:var(--pic);display:block}
+.top h2{margin:0 0 4px;font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.x{float:right;margin-left:12px}
+.btn{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:var(--mark)}
+.path{background:var(--bg);border-radius:6px;padding:9px 11px;margin:6px 0 8px;font:13px/1.4 Consolas,monospace;overflow-wrap:anywhere}
+.k{color:var(--dim);margin-top:16px}
+#dv{border-top:1px solid var(--line)}
+#dv h3{margin:18px 20px 0;font-size:16px;font-weight:600}
+#dv p{margin:2px 20px 0;color:var(--dim);max-width:75ch}
+#dv .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding-bottom:20px}
+.card[aria-pressed=true]{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
+@media(max-width:700px){.top{grid-template-columns:1fr}header{position:static}.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>KCD2 placeable objects</h1>
+    <input id="q" type="search" placeholder="Search by name, e.g. tent red" aria-label="Search by name">
+    <label><input type="checkbox" id="fv">Only with variants</label>
+    <label><input type="checkbox" id="fp">Show unfinished models</label>
+  </div>
+  <div id="groups"></div>
+</header>
+<div id="count" role="status"></div>
+<main class="grid" id="grid"></main>
+<div id="more"></div>
+<dialog id="d" aria-labelledby="dn">
+  <div class="top">
+    <div id="dp"></div>
+    <div>
+      <button class="btn x" id="dx">Close</button>
+      <h2 id="dn"></h2><div class="s" id="ds"></div>
+      <div class="k">Object</div><div class="path" id="dm"></div><button class="btn" id="cm">Copy object path</button>
+      <div id="mt"><div class="k">Material</div><div class="path" id="da"></div><button class="btn" id="ca">Copy material path</button></div>
+    </div>
+  </div>
+  <div id="dv"></div>
+</dialog>
+<script src="data.js"></script>
+<script>
+// data.js: DATA = {groups:[..], mats:[..], items:[[id, path, group, size or 0, unfinished, [[material, uses, picture no]..], own material, photos?]..]}
+const $=i=>document.getElementById(i),D=DATA,PAGE=150,pad=(n,k)=>String(n).padStart(k,"0");
+const pic=(i,k)=>`img/${pad(Math.floor(i/100),2)}/${pad(i,5)}${k==null?"":"_"+pad(k,2)}.webp`;
+const items=D.items.map(a=>({i:a[0],p:a[1],g:a[2],s:a[3],u:a[4],v:a[5],o:a[6],ph:a[7],n:a[1].split("/").pop().replace(/\.\w+$/,"")}));
+let g=-1,list=[],shown=0,cur;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function image(src,alt){if(!src)return el("div","none","No picture");const m=el("img");m.src=src;m.alt=alt;m.loading="lazy";return m}
+const main=m=>m.ph?m.ph[0]:m.s?pic(m.i):null;
+const len=x=>x<1?Math.max(1,Math.round(x*100))+" cm":x.toFixed(1)+" m";
+const size=m=>m.s?`${len(m.s[0])} × ${len(m.s[1])}, ${len(m.s[2])} tall`:"";
+function filter(){
+  const w=$("q").value.toLowerCase().split(/\s+/).filter(Boolean),fv=$("fv").checked,fp=$("fp").checked;
+  const base=items.filter(m=>(fp||!m.u)&&(!fv||m.v.length)&&w.every(x=>m.p.includes(x)));
+  const n=D.groups.map((_,k)=>base.filter(m=>m.g===k).length);
+  $("groups").replaceChildren(...[-1,...D.groups.keys()].filter(k=>k<0||n[k]||k===g).map(k=>{
+    const b=el("button","",k<0?"All":D.groups[k]);b.append(el("span","",(k<0?base.length:n[k]).toLocaleString()));
+    b.setAttribute("aria-pressed",k===g);b.onclick=()=>{g=k;filter()};return b}));
+  list=base.filter(m=>g<0||m.g===g).sort((a,b)=>a.g-b.g);
+  const v=list.reduce((a,m)=>a+m.v.length,0);
+  $("count").textContent=list.length?`${list.length.toLocaleString()} objects, ${v.toLocaleString()} variants`:"Nothing matches. Try a shorter word, or turn on unfinished models.";
+  $("grid").replaceChildren();shown=0;scrollTo(0,0);more();
+}
+function more(){
+  const f=document.createDocumentFragment();
+  for(const m of list.slice(shown,shown+PAGE)){
+    const b=el("button","card"),t=el("div","t");b.append(image(main(m),m.n),t);t.append(el("div","n",m.n));
+    const s=el("div","s",m.s?`${len(m.s[2])} tall`:"");if(m.v.length)s.append(m.s?", ":"",el("span","v",`${m.v.length} variant${m.v.length>1?"s":""}`));t.append(s);
+    b.onclick=()=>open_(m);f.append(b)}
+  shown+=PAGE;$("grid").append(f);
+}
+function pick(m,src,mat,card){
+  $("dp").replaceChildren(image(src,m.n));if(m.ph&&m.ph[1])$("dp").append(image(m.ph[1],m.n+", other side"));
+  $("da").textContent=mat;$("mt").hidden=!mat;$("ca").textContent="Copy material path";
+  document.querySelectorAll("#dv .card").forEach(c=>c.setAttribute("aria-pressed",c===card));
+}
+function open_(m){
+  $("dn").textContent=m.n;$("ds").textContent=[D.groups[m.g],size(m)].filter(Boolean).join(", ");$("dm").textContent=m.p;$("cm").textContent="Copy object path";
+  const all=[[m.o,-1,null],...m.v.map(v=>[D.mats[v[0]],v[1],v[2]])],dv=$("dv");dv.replaceChildren();let first;
+  const sec=(h,p,l)=>{if(!l.length)return;const r=el("div","grid");dv.append(el("h3","",h),el("p","",p),r);
+    for(const[mat,u,k]of l){const b=el("button","card"),t=el("div","t"),src=u<0?main(m):pic(m.i,k);b.append(image(src,mat),t);
+      t.append(el("div","n",mat.split("/").pop()),el("div","s",u<0?"Its own look":u?`Used ${u}× on the game's maps`:""));b.onclick=()=>{pick(m,src,mat,b);$("d").scrollTo(0,0)};first=first||b;r.append(b)}};
+  if(m.v.length){
+    const used=all.filter(x=>x[1]),rest=all.filter(x=>!x[1]);
+    sec("Variants",`Place the object in /editor, then paste the material path into its Material box.`,used);
+    sec(used.length>1?"More that fit":"Other looks that fit","The game's own maps don't use these on this object, so some patterns may land oddly.",rest);
+  }
+  pick(m,main(m),m.o||"",first);$("d").showModal();$("d").scrollTo(0,0);
+}
+async function copy(b,t){try{await navigator.clipboard.writeText(t)}catch{const a=el("textarea");a.value=t;$("d").append(a);a.select();document.execCommand("copy");a.remove()}b.textContent="Copied"}
+$("cm").onclick=()=>copy($("cm"),$("dm").textContent);$("ca").onclick=()=>copy($("ca"),$("da").textContent);
+$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
+let tm;$("q").oninput=()=>{clearTimeout(tm);tm=setTimeout(filter,150)};$("fv").onchange=$("fp").onchange=filter;
+new IntersectionObserver(e=>{if(e[0].isIntersecting&&shown<list.length)more()},{rootMargin:"900px"}).observe($("more"));
+filter();
+</script>
+</body>
+</html>
